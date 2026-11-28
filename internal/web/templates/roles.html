@@ -1,0 +1,90 @@
+{{define "roles.html"}}{{template "head" .}}{{template "nav" .}}
+{{template "flash" .}}
+
+<div class="page-head">
+  <div>
+    <h1>Cargos</h1>
+    <p class="muted">Estilo Discord: um usuário pode ter vários cargos e as permissões somam. O admin do bot sempre tem tudo.</p>
+  </div>
+  <a class="btn btn-ghost" href="/">Voltar</a>
+</div>
+
+<section class="card">
+  <h2>Criar ou editar cargo</h2>
+  <form method="post" action="/roles">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="grid two">
+      <div class="field">
+        <label for="id">ID do cargo</label>
+        <input id="id" name="id" type="text" required placeholder="ex: moderadores">
+      </div>
+      <div class="field">
+        <label for="name">Nome</label>
+        <input id="name" name="name" type="text" required placeholder="ex: Moderadores">
+      </div>
+    </div>
+    <div class="field">
+      <label for="description">Descrição</label>
+      <input id="description" name="description" type="text">
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Salvar cargo</button>
+    </div>
+  </form>
+</section>
+
+{{if .Roles}}
+<section class="card">
+  <h2>Cargos existentes</h2>
+  {{range .Roles}}
+  <div style="margin-bottom: 20px; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <div>
+        <strong style="font-size: 16px;">{{.Role.Name}}</strong>
+        <span class="badge">{{.Role.ID}}</span>
+      </div>
+      <form method="post" action="/roles/{{.Role.ID}}/members" style="display: inline;">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input name="user_jid" type="text" placeholder="5511999999999@s.whatsapp.net" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; margin-right: 6px;">
+        <button class="btn btn-primary" type="submit" style="padding: 6px 12px;">Adicionar membro</button>
+      </form>
+    </div>
+
+    <h4 style="margin: 0 0 10px; font-size: 14px;">Membros ({{len .Members}})</h4>
+    {{if .Members}}
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+      {{range .Members}}
+      <span style="background: var(--code-bg); padding: 4px 8px; border-radius: 6px; font-size: 12px;">{{.}}</span>
+      {{end}}
+    </div>
+    {{else}}
+    <p class="muted" style="margin: 0;">Nenhum membro.</p>
+    {{end}}
+
+    <form method="post" action="/roles/{{.Role.ID}}/rules" style="display: inline;">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <h4 style="margin: 0 0 10px; font-size: 14px;">Permissões por ação</h4>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px;">
+        {{range $.ModuleActions}}
+        <div class="field" style="margin-bottom: 0;">
+          <label style="font-size: 12px;">{{.}}</label>
+          <select name="{{.}}" style="width: 100%; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg);">
+            <option value="false" {{if not index .Rules .}}selected{{end}}>Negar</option>
+            <option value="true" {{if index .Rules .}}selected{{end}}>Permitir</option>
+          </select>
+        </div>
+        {{end}}
+      </div>
+      <button class="btn btn-primary" type="submit">Salvar permissões</button>
+    </form>
+
+  </div>
+  {{end}}
+</section>
+{{else}}
+<section class="card">
+  <p class="muted">Nenhum cargo encontrado. Os cargos padrão (owner, admin, all) são criados automaticamente na inicialização.</p>
+</section>
+{{end}}
+
+{{template "foot" .}}{{end}}

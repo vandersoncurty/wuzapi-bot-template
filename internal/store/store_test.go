@@ -25,8 +25,8 @@ func TestMigrationsAreIdempotent(t *testing.T) {
 	if err := st.DB().QueryRow(`SELECT COUNT(1) FROM schema_migrations`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("migrations = %d, want 1", n)
+	if n != 2 {
+		t.Fatalf("migrations = %d, want 2", n)
 	}
 }
 

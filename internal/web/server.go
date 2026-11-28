@@ -140,6 +140,11 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("POST /chats/{jid}/facts/{id}/delete", s.auth(http.HandlerFunc(s.chatFactDelete)))
 	mux.Handle("GET /policies", s.auth(http.HandlerFunc(s.policiesPage)))
 	mux.Handle("POST /policies/dm", s.auth(http.HandlerFunc(s.dmPolicySave)))
+	mux.Handle("GET /roles", s.auth(http.HandlerFunc(s.rolesPage)))
+	mux.Handle("POST /roles", s.auth(http.HandlerFunc(s.rolesSave)))
+	mux.Handle("POST /roles/{id}/members", s.auth(http.HandlerFunc(s.roleMemberAdd)))
+	mux.Handle("POST /roles/{id}/members/{jid}/delete", s.auth(http.HandlerFunc(s.roleMemberDelete)))
+	mux.Handle("POST /roles/{id}/rules", s.auth(http.HandlerFunc(s.roleRuleSave)))
 	mux.Handle("GET /audit", s.auth(http.HandlerFunc(s.auditPage)))
 
 	return s.wrap(mux)

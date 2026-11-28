@@ -68,10 +68,12 @@ func (m *Module) Run(c *module.Context) (*module.Response, error) {
 		return setSetting(c, c.Args[1:])
 	case "unset", "reset", "remover":
 		return unsetSetting(c, c.Args[1:])
+	case "roles", "cargos":
+		return showRoles(c)
 	case "help", "ajuda":
 		return &module.Response{Text: usageText()}, nil
 	default:
-		return nil, module.Errorf("uso: /config [get|set|unset|-p] — veja /help config")
+		return nil, module.Errorf("uso: /config [get|set|unset|-p|roles] — veja /help config")
 	}
 }
 
@@ -406,6 +408,26 @@ func truncate(s string, max int) string {
 	return s[:max] + "\n…"
 }
 
+func showRoles(c *module.Context) (*module.Response, error) {
+	roles, err := c.Services.Perms.ListUserRoles(c.Ctx, c.Sender.JID)
+	if err != nil {
+		return nil, err
+	}
+	if len(roles) == 0 {
+		return &module.Response{Text: "Você não possui nenhum cargo. Fale com o administrador."}, nil
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "*Seus cargos — %s*\n\n", chatLabel(c))
+	for _, role := range roles {
+		fmt.Fprintf(&b, "• `%s` — %s\n", role.ID, role.Name)
+		if role.Description != "" {
+			fmt.Fprintf(&b, "  %s\n", role.Description)
+		}
+	}
+	b.WriteString("\nUse o painel web para gerenciar cargos e permissões.")
+	return &module.Response{Text: strings.TrimSpace(b.String())}, nil
+}
+
 func usageText() string {
 	return strings.Join([]string{
 		"*Config*",
@@ -414,6 +436,7 @@ func usageText() string {
 		"• `/config get <chave>` — detalhes de uma chave",
 		"• `/config set <chave> <valor>` — altera (admin)",
 		"• `/config unset <chave>` — remove override (admin)",
+		"• `/config roles` — seus cargos e permissões",
 		"• `/config -p` — política de acesso",
 		"• `/config -p allow all|admin|@usuario`",
 		"• `/config -p deny all|@usuario`",

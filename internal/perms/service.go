@@ -226,6 +226,128 @@ func (s *Service) groupEntry(ctx context.Context, groupJID string) (*cacheEntry,
 	return entry, nil
 }
 
+// ListUserRoles returns all roles the user belongs to.
+func (s *Service) ListUserRoles(ctx context.Context, userJID string) ([]store.Role, error) {
+	return s.store.ListUserRoles(ctx, userJID)
+}
+
+// AuthorizeAction checks whether the user may perform a specific action
+// (e.g. "use_module:ping", "use_config"). Permissions are role-based and sum
+// up across all roles the user belongs to (Discord-style). The bot
+// administrator always bypasses every check.
+func (s *Service) AuthorizeAction(ctx context.Context, user UserRef, action string) (bool, string, error) {
+	if s.IsBotAdmin(user) {
+		return true, "bot_admin", nil
+	}
+
+	roles, err := s.store.ListUserRoles(ctx, user.JID)
+	if err != nil {
+		return false, "role_lookup_error", err
+	}
+	if len(roles) == 0 {
+		return false, "no_roles", nil
+	}
+
+	for _, role := range roles {
+		allowed, err := s.store.GetRoleRule(ctx, role.ID, action)
+		if err != nil {
+			return false, "role_rule_error", err
+		}
+		if allowed {
+			return true, "role:" + role.ID, nil
+		}
+	}
+
+	return false, "no_permission", nil
+}
+
+// CreateRole creates or updates a permission role.
+func (s *Service) CreateRole(ctx context.Context, role store.Role, actor string) error {
+	if err := s.store.CreateRole(ctx, role); err != nil {
+		return err
+	}
+	_ = s.store.AppendAudit(ctx, actor, "role.create", role.ID, role.Name)
+	return nil
+}
+
+// DeleteRole removes a role.
+func (s *Service) DeleteRole(ctx context.Context, id, actor string) error {
+	if err := s.store.DeleteRole(ctx, id); err != nil {
+		return err
+	}
+	_ = s.store.AppendAudit(ctx, actor, "role.delete", id, "")
+	return nil
+}
+
+// AddRoleMember adds a user to a role.
+func (s *Service) AddRoleMember(ctx context.Context, roleID, userJID, actor string) error {
+	if err := s.store.AddRoleMember(ctx, roleID, userJID); err != nil {
+		return err
+	}
+	_ = s.store.AppendAudit(ctx, actor, "role.member.add", roleID, userJID)
+	return nil
+}
+
+// RemoveRoleMember removes a user from a role.
+func (s *Service) RemoveRoleMember(ctx context.Context, roleID, userJID, actor string) error {
+	if err := s.store.RemoveRoleMember(ctx, roleID, userJID); err != nil {
+		return err
+	}
+	_ = s.store.AppendAudit(ctx, actor, "role.member.remove", roleID, userJID)
+	return nil
+}
+
+// SetRoleRule sets a permission rule for a role/action pair.
+func (s *Service) SetRoleRule(ctx context.Context, roleID, action string, allowed bool, actor string) error {
+	if err := s.store.SetRoleRule(ctx, roleID, action, allowed); err != nil {
+		return err
+	}
+	_ = s.store.AppendAudit(ctx, actor, "role.rule.set", roleID+":"+action, fmt.Sprintf("allowed=%v", allowed))
+	return nil
+}
+
+// EnsureDefaultRoles creates the default roles (owner, admin, all) if they
+// don't exist yet. Called at startup.
+func (s *Service) EnsureDefaultRoles(ctx context.Context, actor string) error {
+	defaults := []struct {
+		id          string
+		name        string
+		description string
+	}{
+		{id: "owner", name: "Dono", description: "Todas as permissões. O admin do bot é membro por padrão."},
+		{id: "admin", name: "Administradores", description: "Administradores do grupo WhatsApp (resolvido automaticamente)."},
+		{id: "all", name: "@everyone", description: "Todos os membros do grupo."},
+	}
+
+	for _, d := range defaults {
+		exists, err := s.store.GetRole(ctx, d.id)
+		if err != nil {
+			return err
+		}
+		if exists != nil {
+			continue
+		}
+		if err := s.store.CreateRole(ctx, store.Role{
+			ID:          d.id,
+			Name:        d.name,
+			Description: d.description,
+			CreatedAt:   store.Now(),
+		}); err != nil {
+			return err
+		}
+	}
+
+	// Ensure the bot admin is a member of the owner role.
+	for _, adminID := range s.admins {
+		if err := s.store.AddRoleMember(ctx, "owner", adminID); err != nil {
+			return err
+		}
+	}
+
+	_ = s.store.AppendAudit(ctx, actor, "role.defaults.create", "", "")
+	return nil
+}
+
 // Source labels the policy origin.
 func (v PolicyView) Source() string {
 	if v.IsDefault {

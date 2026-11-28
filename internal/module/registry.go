@@ -126,3 +126,15 @@ func (r *Registry) Settings() []settings.Def {
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out
 }
+
+// ModuleActions returns every module action (use_module:<id>) sorted by key.
+func (r *Registry) ModuleActions() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]string, 0, len(r.order))
+	for _, m := range r.order {
+		out = append(out, "use_module:"+m.ID())
+	}
+	sort.Strings(out)
+	return out
+}

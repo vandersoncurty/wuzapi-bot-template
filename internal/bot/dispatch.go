@@ -57,6 +57,21 @@ func (b *Bot) handle(j job) {
 		return
 	}
 
+	// Role-based permission check for the specific module action.
+	action := "use_module:" + command
+	allowed, reason, err := b.perms.AuthorizeAction(ctx, user, action)
+	if err != nil {
+		b.log.Warn("role authorization error", "chat", chatJID, "user", user.JID, "action", action, "error", err)
+		_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Ocorreu um erro ao verificar permissões.")
+		return
+	}
+	if !allowed {
+		b.log.Info("module action denied",
+			"chat", chatJID, "user", strings.Join(user.JIDs, ","), "command", command, "reason", reason)
+		b.notifyDenied(ctx, chatJID, user, ev.Info.ID, ev.Info.Sender)
+		return
+	}
+
 	rate := b.settings.GetInt(ctx, "bot.rate_limit_per_minute", chatJID)
 	rateKey := chatJID + "|" + user.JID
 	if !b.limiter.Allow(rateKey, rate, rate) {
