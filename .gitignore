@@ -9,3 +9,4 @@ bin/
 tmp/
 coverage.out
 .vscode/
+spec.yml
