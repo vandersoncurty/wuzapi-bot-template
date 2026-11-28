@@ -67,7 +67,7 @@
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;">
       {{range .ModuleActions}}
       <label style="display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); cursor: pointer;">
-        <input type="checkbox" name="{{.}}" value="true" {{if index .Rules .}}checked{{end}} style="width: 18px; height: 18px; cursor: pointer;">
+        <input type="checkbox" name="{{.}}" value="true" {{if index $.Rules .}}checked{{end}} style="width: 18px; height: 18px; cursor: pointer;">
         <span style="font-size: 13px;">{{.}}</span>
       </label>
       {{end}}
