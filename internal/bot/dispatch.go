@@ -207,16 +207,29 @@ func uniqueNonEmpty(values ...string) []string {
 
 // isMentioned reports whether the bot was mentioned in the message.
 // Compares the numeric part of JIDs to handle different WuzAPI formats
-// (e.g. @s.whatsapp.net, @lid, :device suffixes).
+// (e.g. @s.whatsapp.net, @lid, :device suffixes like :88, :53).
+// Checks sender JIDs, mentions field, and message text for @mentions.
 func (b *Bot) isMentioned(ev *wa.Event) bool {
 	if b.botJID == "" {
+		b.log.Debug("bot mention check skipped: BOT_JID not configured", "chat", ev.Info.Chat)
 		return false
 	}
 	botNum := botJIDNumber(b.botJID)
 	if botNum == "" {
+		b.log.Debug("bot mention check skipped: could not extract bot number from BOT_JID", "chat", ev.Info.Chat, "bot_jid", b.botJID)
 		return false
 	}
 
+	// Check all sender JIDs from the event info
+	senderJIDs := uniqueNonEmpty(ev.Info.Sender, ev.Info.SenderAlt, ev.Info.RecipientAlt)
+	for _, sj := range senderJIDs {
+		if jidNum(botNum, sj) {
+			b.log.Debug("bot mentioned via sender JID", "chat", ev.Info.Chat, "sender", sj)
+			return true
+		}
+	}
+
+	// Check mentions in message context (ContextInfo.MentionedJID)
 	for _, m := range ev.Message.Mentions() {
 		if jidNum(botNum, m) {
 			b.log.Debug("bot mentioned via mentions field", "chat", ev.Info.Chat, "mention", m)
@@ -224,11 +237,11 @@ func (b *Bot) isMentioned(ev *wa.Event) bool {
 		}
 	}
 
+	// Match @<full jid> or @<number> anywhere in the text
 	text := strings.TrimSpace(ev.Message.Text())
-	// Match @<full jid> or @<number> at the start of text
 	for _, prefix := range []string{"@" + b.botJID, "@" + botNum} {
-		if strings.HasPrefix(text, prefix) {
-			b.log.Debug("bot mentioned via text prefix", "chat", ev.Info.Chat, "prefix", prefix)
+		if strings.Contains(text, prefix) {
+			b.log.Debug("bot mentioned via text contains", "chat", ev.Info.Chat, "prefix", prefix, "text", text)
 			return true
 		}
 	}
@@ -236,21 +249,25 @@ func (b *Bot) isMentioned(ev *wa.Event) bool {
 }
 
 // jidNum compares two JIDs by their numeric part, ignoring domain and device suffix.
-// e.g. "5511999999999@s.whatsapp.net" matches "5511999999999:88@lid".
+// e.g. "5511999999999@s.whatsapp.net" matches "5511999999999:88@lid" or "5511999999999.0:88@lid".
 func jidNum(botNum, jid string) bool {
 	num := botJIDNumber(jid)
 	return num != "" && num == botNum
 }
 
-// botJIDNumber extracts the numeric part of a JID (e.g. 5511999999999 from 5511999999999@s.whatsapp.net).
-// Also strips device suffixes (e.g. :88 from 5511999999999:88@lid).
+// botJIDNumber extracts the numeric part of a JID, stripping domain, device suffixes,
+// and .0 decimal suffixes (e.g. 5511999999999.0:88@lid → 5511999999999).
 func botJIDNumber(jid string) string {
 	if i := strings.IndexByte(jid, '@'); i > 0 {
 		jid = jid[:i]
 	}
-	// Strip device suffix like :88
+	// Strip device suffix like :88 or :53
 	if j := strings.LastIndexByte(jid, ':'); j > 0 {
 		jid = jid[:j]
+	}
+	// Strip .0 decimal suffix from phone numbers (e.g. 5511999999999.0 → 5511999999999)
+	if strings.HasSuffix(jid, ".0") {
+		jid = jid[:len(jid)-2]
 	}
 	return jid
 }
@@ -259,9 +276,12 @@ func botJIDNumber(jid string) string {
 func (b *Bot) handleMention(ctx context.Context, chatJID string, isGroup bool, user perms.UserRef, ev *wa.Event) error {
 	text := ev.Message.Text()
 
-	// Remove the mention prefix from the text.
-	text = strings.TrimPrefix(text, "@"+b.botJID)
-	text = strings.TrimPrefix(text, "@"+botJIDNumber(b.botJID))
+	// Remove the mention prefix from the text (anywhere in the text).
+	botJIDFull := "@" + b.botJID
+	botNum := botJIDNumber(b.botJID)
+	botNumPrefix := "@" + botNum
+	text = strings.ReplaceAll(text, botJIDFull, "")
+	text = strings.ReplaceAll(text, botNumPrefix, "")
 	text = strings.TrimSpace(text)
 	if text == "" {
 		text = "Olá!"
