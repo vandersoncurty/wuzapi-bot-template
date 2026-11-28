@@ -249,6 +249,10 @@ make vet       # go vet ./...
 make fmt       # gofmt -w .
 make lint      # format check + vet + test
 make build     # bin/bot with the version injected
+make version-show   # show current version
+make version-bump-patch   # 0.1.0 -> 0.1.1
+make version-bump-minor   # 0.1.0 -> 0.2.0
+make version-bump-major   # 0.1.0 -> 1.0.0
 ```
 
 Add a module by following the checklist in [AGENTS.MD](AGENTS.MD).
@@ -257,25 +261,43 @@ Add a module by following the checklist in [AGENTS.MD](AGENTS.MD).
 
 - `.github/workflows/ci.yml` — formatting, vet, tests with race detector and a
   build on every push and pull request.
-- `.github/workflows/image.yml` — builds and pushes the immutable
-  `sha-<7>` image to GHCR on `main` and on `v*` tags.
-- `.github/workflows/deploy.yml` — on a successful tag image build, deploys the
-  SHA image over SSH, waits for the healthcheck, rolls back on failure and only
-  then promotes the same digest to `vX.Y.Z` and `latest`.
+- `.github/workflows/image.yml` — builds and pushes to GHCR on every push to
+  `main` and on `v*` tags. Every published image carries the semantic version
+  from `VERSION` (`vX.Y.Z`), the immutable `sha-<7>` tag, and `latest` (only on
+  `main`).
+- `.github/workflows/deploy.yml` — automated SSH deploy (kept for future use;
+  not required for manual deploy on Tailscale).
 
-Required secrets for deployment: `DEPLOY_HOST`, `DEPLOY_USER`,
-`DEPLOY_SSH_KEY`, `DEPLOY_PATH` (and optionally `DEPLOY_PORT`). The host needs
-Docker Compose, a checkout of this repository with a `.env` file and the GHCR
-login (`docker login ghcr.io`).
+### Manual release flow (semantic versioning)
 
-To release, bump `VERSION`, commit and push a matching tag:
+1. Bump the version (creates a commit and a `vX.Y.Z` tag):
 
-```bash
-echo 0.2.0 > VERSION
-git commit -am "release 0.2.0"
-git tag v0.2.0
-git push origin main --tags
-```
+   ```bash
+   make version-bump-patch   # or minor / major
+   ```
+
+2. Push to GitHub (this triggers the Image workflow):
+
+   ```bash
+   git push origin main --tags
+   ```
+
+3. Wait for the Image workflow to finish on GitHub Actions.
+
+4. On your Tailscale server, deploy the new version:
+
+   ```bash
+   cd /caminho/do/projeto
+   docker compose pull bot
+   docker compose up -d --no-deps bot
+   ```
+
+   Or pin to a specific immutable image:
+
+   ```bash
+   export BOT_IMAGE=ghcr.io/vandersoncurty/wuzapi-bot-template:sha-abc1234
+   docker compose up -d --no-deps bot
+   ```
 
 ## Security notes
 
