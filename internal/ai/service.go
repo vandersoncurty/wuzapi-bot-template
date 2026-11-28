@@ -70,12 +70,13 @@ func (s *Service) Enabled(ctx context.Context, chatID string) bool {
 
 // ChatRequest is one user turn.
 type ChatRequest struct {
-	ChatID     string
-	IsGroup    bool
-	SenderJID  string
-	SenderName string
-	MessageID  string
-	Prompt     string
+	ChatID        string
+	IsGroup       bool
+	SenderJID     string
+	SenderName    string
+	MessageID     string
+	Prompt        string
+	ModuleCatalog string
 }
 
 // ChatResult is the assistant answer plus metadata.
@@ -157,6 +158,12 @@ func (s *Service) systemPrompt(ctx context.Context, req ChatRequest) string {
 	if memory := s.memoryBlock(ctx, req); memory != "" {
 		b.WriteString("# Memory\n")
 		b.WriteString(memory)
+		b.WriteString("\n")
+	}
+
+	if strings.TrimSpace(req.ModuleCatalog) != "" {
+		b.WriteString("\n# Bot Functions\n")
+		b.WriteString(req.ModuleCatalog)
 		b.WriteString("\n")
 	}
 	return strings.TrimSpace(b.String())

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	aisvc "github.com/vandersoncurty/wuzapi-bot-template/internal/ai"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/module"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/perms"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/wa"
@@ -45,7 +46,11 @@ func (b *Bot) handle(j job) {
 	}
 	command, args, ok := wa.Command(ev.Message.Text(), prefix)
 	if !ok {
-		return // Not a command; the bot stays silent.
+		// Not a command. If the bot was mentioned, forward to AI.
+		if b.isMentioned(ev) && b.settings.GetBool(ctx, "ai.enabled", chatJID) {
+			_ = b.handleMention(ctx, chatJID, isGroup, user, ev)
+		}
+		return
 	}
 
 	chatRef := perms.ChatRef{JID: chatJID, IsGroup: isGroup}
@@ -173,4 +178,74 @@ func uniqueNonEmpty(values ...string) []string {
 		out = append(out, v)
 	}
 	return out
+}
+
+// isMentioned reports whether the bot was mentioned in the message.
+func (b *Bot) isMentioned(ev *wa.Event) bool {
+	if b.botJID == "" {
+		return false
+	}
+	for _, m := range ev.Message.Mentions() {
+		if m == b.botJID {
+			return true
+		}
+	}
+	text := strings.TrimSpace(ev.Message.Text())
+	if strings.HasPrefix(text, "@"+b.botJID) {
+		return true
+	}
+	// Also match @<number> form
+	botNumber := botJIDNumber(b.botJID)
+	if botNumber != "" && strings.HasPrefix(text, "@"+botNumber) {
+		return true
+	}
+	return false
+}
+
+// botJIDNumber extracts the numeric part of a JID (e.g. 5511999999999 from 5511999999999@s.whatsapp.net).
+func botJIDNumber(jid string) string {
+	if i := strings.IndexByte(jid, '@'); i > 0 {
+		return jid[:i]
+	}
+	return ""
+}
+
+// handleMention forwards a mention to the AI with the module catalog.
+func (b *Bot) handleMention(ctx context.Context, chatJID string, isGroup bool, user perms.UserRef, ev *wa.Event) error {
+	text := ev.Message.Text()
+
+	// Remove the mention prefix from the text.
+	text = strings.TrimPrefix(text, "@"+b.botJID)
+	text = strings.TrimPrefix(text, "@"+botJIDNumber(b.botJID))
+	text = strings.TrimSpace(text)
+	if text == "" {
+		text = "Olá!"
+	}
+
+	result, err := b.ai.Chat(ctx, aisvc.ChatRequest{
+		ChatID:        chatJID,
+		IsGroup:       isGroup,
+		SenderJID:     user.JID,
+		SenderName:    ev.Info.PushName,
+		MessageID:     ev.Info.ID,
+		Prompt:        text,
+		ModuleCatalog: b.registry.ModuleCatalog(),
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, aisvc.ErrNotConfigured):
+			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
+		case errors.Is(err, aisvc.ErrDisabled):
+			// Silently ignore; AI is disabled.
+		default:
+			b.log.Error("AI mention failed", "chat", chatJID, "error", err)
+			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua menção agora.")
+		}
+		return err
+	}
+	if result == nil || strings.TrimSpace(result.Content) == "" {
+		return nil
+	}
+	_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, result.Content)
+	return nil
 }

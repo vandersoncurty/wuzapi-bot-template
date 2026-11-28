@@ -23,6 +23,7 @@ type Config struct {
 	AdminIDs        []string
 	ShutdownTimeout time.Duration
 	WebhookMaxBody  int64
+	BotJID          string
 	WuzAPI          WuzAPIConfig
 	AI              AIConfig
 	Web             WebConfig
@@ -72,6 +73,7 @@ func Load() (*Config, error) {
 		ShutdownTimeout: envDuration("BOT_SHUTDOWN_TIMEOUT", 15*time.Second),
 		WebhookMaxBody:  int64(envInt("BOT_WEBHOOK_MAX_BODY_MB", 8)) << 20,
 		AdminIDs:        splitList(env("BOT_ADMIN_ID", "")),
+		BotJID:          env("BOT_JID", ""),
 		WuzAPI: WuzAPIConfig{
 			URL:     strings.TrimRight(env("WUZAPI_URL", ""), "/"),
 			Token:   env("WUZAPI_TOKEN", ""),

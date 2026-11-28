@@ -126,3 +126,24 @@ func (r *Registry) Settings() []settings.Def {
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out
 }
+
+// ModuleCatalog returns a human-readable list of modules for the AI catalog.
+func (r *Registry) ModuleCatalog() string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var b strings.Builder
+	b.WriteString("Available bot commands:\n")
+	for _, m := range r.order {
+		b.WriteString(fmt.Sprintf("- /%s — %s", m.Command(), m.Description()))
+		if len(m.Aliases()) > 0 {
+			b.WriteString(fmt.Sprintf(" (aliases: %s)", strings.Join(m.Aliases(), ", ")))
+		}
+		b.WriteString("\n")
+		if len(m.Usage()) > 0 {
+			for _, u := range m.Usage() {
+				b.WriteString(fmt.Sprintf("  Example: /%s\n", u))
+			}
+		}
+	}
+	return strings.TrimSpace(b.String())
+}

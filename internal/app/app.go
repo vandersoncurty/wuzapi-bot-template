@@ -85,6 +85,7 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger, version stri
 		Registry:  modules,
 		Version:   version,
 		StartedAt: started,
+		BotJID:    cfg.BotJID,
 	})
 
 	a := &App{

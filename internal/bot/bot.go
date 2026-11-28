@@ -28,6 +28,7 @@ type Options struct {
 	Registry  *module.Registry
 	Version   string
 	StartedAt time.Time
+	BotJID    string
 }
 
 // Bot processes webhook events and runs commands.
@@ -42,6 +43,7 @@ type Bot struct {
 	registry *module.Registry
 	services *module.Services
 	version  string
+	botJID   string
 
 	jobs      chan job
 	wg        sync.WaitGroup
@@ -71,6 +73,7 @@ func New(opts Options) *Bot {
 		client:    opts.Client,
 		registry:  opts.Registry,
 		version:   opts.Version,
+		botJID:    opts.BotJID,
 		jobs:      make(chan job, 256),
 		limiter:   newRateLimiter(),
 		cooldown:  newCooldown(10 * time.Minute),
