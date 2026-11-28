@@ -10,6 +10,7 @@ import (
 	aisvc "github.com/vandersoncurty/wuzapi-bot-template/internal/ai"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/module"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/perms"
+	"github.com/vandersoncurty/wuzapi-bot-template/internal/store"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/wa"
 )
 
@@ -73,19 +74,19 @@ func (b *Bot) handle(j job) {
 	rateKey := chatJID + "|" + user.JID
 	if !b.limiter.Allow(rateKey, rate, rate) {
 		if b.cooldown.Allow("rate:" + rateKey) {
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⏳ Muitas mensagens em pouco tempo. Aguarde um instante.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⏳ Muitas mensagens em pouco tempo. Aguarde um instante.")
 		}
 		return
 	}
 
 	mod, found := b.registry.Lookup(command)
 	if !found {
-		_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender,
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender,
 			fmt.Sprintf("Comando `%s%s` não encontrado. Use `%shelp`.", prefix, command, prefix))
 		return
 	}
 	if !b.settings.GetBool(ctx, module.EnabledKey(mod.ID()), "") {
-		_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender,
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender,
 			fmt.Sprintf("O módulo *%s* está desativado.", mod.Name()))
 		return
 	}
@@ -129,7 +130,7 @@ func (b *Bot) handle(j job) {
 
 	if err != nil {
 		if msg, ok := module.AsUserError(err); ok {
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, msg)
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, msg)
 			b.log.Info("command rejected", "module", mod.ID(), "duration_ms", elapsed.Milliseconds(), "error", err)
 			return
 		}
@@ -138,18 +139,35 @@ func (b *Bot) handle(j job) {
 			return
 		}
 		b.log.Error("command failed", "module", mod.ID(), "duration_ms", elapsed.Milliseconds(), "error", err)
-		_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Ocorreu um erro ao executar o comando.")
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Ocorreu um erro ao executar o comando.")
 		return
 	}
 	if resp == nil || strings.TrimSpace(resp.Text) == "" {
 		return
 	}
 
+	var msgID string
 	var sendErr error
 	if resp.Quote {
-		sendErr = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, resp.Text)
+		msgID, sendErr = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, resp.Text)
+		_ = b.store.AppendAIMessage(ctx, store.AIMessage{
+			ChatJID:     chatJID,
+			SenderJID:   user.JID,
+			SenderName:  ev.Info.PushName,
+			WAMessageID: msgID,
+			Role:        "assistant",
+			Content:     resp.Text,
+		})
 	} else {
-		sendErr = b.Send(ctx, chatJID, resp.Text)
+		msgID, sendErr = b.Send(ctx, chatJID, resp.Text)
+		_ = b.store.AppendAIMessage(ctx, store.AIMessage{
+			ChatJID:     chatJID,
+			SenderJID:   user.JID,
+			SenderName:  ev.Info.PushName,
+			WAMessageID: msgID,
+			Role:        "assistant",
+			Content:     resp.Text,
+		})
 	}
 	if sendErr != nil {
 		b.log.Error("failed to send response", "chat", chatJID, "module", mod.ID(), "error", sendErr)
@@ -166,7 +184,7 @@ func (b *Bot) notifyDenied(ctx context.Context, chatJID string, user perms.UserR
 	if !b.cooldown.Allow("denied:" + chatJID + "|" + user.JID) {
 		return
 	}
-	_ = b.Reply(ctx, chatJID, messageID, participant,
+	_, _ = b.Reply(ctx, chatJID, messageID, participant,
 		"⛔ Você não tem permissão para usar este bot. Fale com o administrador.")
 }
 
@@ -261,21 +279,32 @@ func (b *Bot) handleMention(ctx context.Context, chatJID string, isGroup bool, u
 	if err != nil {
 		switch {
 		case errors.Is(err, aisvc.ErrNotConfigured):
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
 		case errors.Is(err, aisvc.ErrDisabled):
 			// Silently ignore; AI is disabled.
 		case errors.Is(err, aisvc.ErrRateLimited):
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
 		default:
 			b.log.Error("AI mention failed", "chat", chatJID, "error", err)
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua menção agora.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua menção agora.")
 		}
 		return err
 	}
 	if result == nil || strings.TrimSpace(result.Content) == "" {
 		return nil
 	}
-	_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, result.Content)
+	msgID, err := b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, result.Content)
+	if err != nil {
+		return err
+	}
+	_ = b.store.AppendAIMessage(ctx, store.AIMessage{
+		ChatJID:     chatJID,
+		SenderJID:   user.JID,
+		SenderName:  ev.Info.PushName,
+		WAMessageID: msgID,
+		Role:        "assistant",
+		Content:     result.Content,
+	})
 	return nil
 }
 
@@ -310,11 +339,11 @@ func (b *Bot) isReplyToAI(ctx context.Context, chatJID, quoteID string) bool {
 // handleAIReply forwards a reply to an AI message to the AI for continuation.
 func (b *Bot) handleAIReply(ctx context.Context, chatJID string, isGroup bool, user perms.UserRef, ev *wa.Event) error {
 	if !b.ai.Configured() {
-		_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
 		return nil
 	}
 	if !b.ai.Enabled(ctx, chatJID) {
-		_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA desativada neste chat. Use `/ai on` para ativar.")
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA desativada neste chat. Use `/ai on` para ativar.")
 		return nil
 	}
 
@@ -330,7 +359,7 @@ func (b *Bot) handleAIReply(ctx context.Context, chatJID string, isGroup bool, u
 		prefix = "/"
 	}
 	if strings.HasPrefix(text, prefix) {
-		_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender,
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender,
 			"Use comandos sem responder a mensagens da IA. Digite o comando diretamente, por exemplo:\n"+prefix+"ping")
 		return nil
 	}
@@ -347,20 +376,31 @@ func (b *Bot) handleAIReply(ctx context.Context, chatJID string, isGroup bool, u
 	if err != nil {
 		switch {
 		case errors.Is(err, aisvc.ErrNotConfigured):
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
 		case errors.Is(err, aisvc.ErrDisabled):
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA desativada neste chat. Use `/ai on` para ativar.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA desativada neste chat. Use `/ai on` para ativar.")
 		case errors.Is(err, aisvc.ErrRateLimited):
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
 		default:
 			b.log.Error("AI reply failed", "chat", chatJID, "error", err)
-			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua resposta agora.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua resposta agora.")
 		}
 		return err
 	}
 	if result == nil || strings.TrimSpace(result.Content) == "" {
 		return nil
 	}
-	_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, result.Content)
+	msgID, err := b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, result.Content)
+	if err != nil {
+		return err
+	}
+	_ = b.store.AppendAIMessage(ctx, store.AIMessage{
+		ChatJID:     chatJID,
+		SenderJID:   user.JID,
+		SenderName:  ev.Info.PushName,
+		WAMessageID: msgID,
+		Role:        "assistant",
+		Content:     result.Content,
+	})
 	return nil
 }

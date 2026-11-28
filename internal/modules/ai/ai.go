@@ -11,6 +11,7 @@ import (
 	aisvc "github.com/vandersoncurty/wuzapi-bot-template/internal/ai"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/module"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/settings"
+	"github.com/vandersoncurty/wuzapi-bot-template/internal/store"
 )
 
 const maxMessage = 3500
@@ -479,14 +480,47 @@ func sendLong(c *module.Context, text string) (*module.Response, error) {
 		return nil, module.Errorf("resposta vazia.")
 	}
 	if len(text) <= maxMessage {
+		msgID, err := c.Bot.Send(c.Ctx, c.Chat.JID, text)
+		if err != nil {
+			return nil, err
+		}
+		_ = c.Services.Store.AppendAIMessage(c.Ctx, store.AIMessage{
+			ChatJID:     c.Chat.JID,
+			SenderJID:   c.Sender.JID,
+			SenderName:  c.Sender.Name,
+			WAMessageID: msgID,
+			Role:        "assistant",
+			Content:     text,
+		})
 		return &module.Response{Text: text, Quote: true}, nil
 	}
 	chunks := splitText(text, maxMessage)
 	for _, chunk := range chunks[:len(chunks)-1] {
-		if err := c.Bot.Send(c.Ctx, c.Chat.JID, chunk); err != nil {
+		msgID, err := c.Bot.Send(c.Ctx, c.Chat.JID, chunk)
+		if err != nil {
 			return nil, err
 		}
+		_ = c.Services.Store.AppendAIMessage(c.Ctx, store.AIMessage{
+			ChatJID:     c.Chat.JID,
+			SenderJID:   c.Sender.JID,
+			SenderName:  c.Sender.Name,
+			WAMessageID: msgID,
+			Role:        "assistant",
+			Content:     chunk,
+		})
 	}
+	msgID, err := c.Bot.Send(c.Ctx, c.Chat.JID, chunks[len(chunks)-1])
+	if err != nil {
+		return nil, err
+	}
+	_ = c.Services.Store.AppendAIMessage(c.Ctx, store.AIMessage{
+		ChatJID:     c.Chat.JID,
+		SenderJID:   c.Sender.JID,
+		SenderName:  c.Sender.Name,
+		WAMessageID: msgID,
+		Role:        "assistant",
+		Content:     chunks[len(chunks)-1],
+	})
 	return &module.Response{Text: chunks[len(chunks)-1], Quote: true}, nil
 }
 

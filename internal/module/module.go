@@ -29,8 +29,10 @@ type Services struct {
 
 // Bot is the outbound capability exposed to modules.
 type Bot interface {
-	Send(ctx context.Context, chatJID, text string) error
-	Reply(ctx context.Context, chatJID, messageID, participant, text string) error
+	// Send delivers a plain text message and returns the WuzAPI message ID.
+	Send(ctx context.Context, chatJID, text string) (string, error)
+	// Reply quotes a message and returns the WuzAPI message ID.
+	Reply(ctx context.Context, chatJID, messageID, participant, text string) (string, error)
 	GroupTitle(ctx context.Context, groupJID string) (string, error)
 	IsGroupAdmin(ctx context.Context, groupJID string, userJIDs []string) (bool, error)
 }

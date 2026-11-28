@@ -178,21 +178,27 @@ func (b *Bot) prune() {
 	}
 }
 
-// Send delivers a plain text message.
-func (b *Bot) Send(ctx context.Context, chatJID, text string) error {
-	_, err := b.client.SendText(ctx, chatJID, text, nil)
-	return err
+// Send delivers a plain text message and returns the WuzAPI message ID.
+func (b *Bot) Send(ctx context.Context, chatJID, text string) (string, error) {
+	res, err := b.client.SendText(ctx, chatJID, text, nil)
+	if err != nil {
+		return "", err
+	}
+	return res.ID, nil
 }
 
-// Reply quotes a message.
-func (b *Bot) Reply(ctx context.Context, chatJID, messageID, participant, text string) error {
+// Reply quotes a message and returns the WuzAPI message ID.
+func (b *Bot) Reply(ctx context.Context, chatJID, messageID, participant, text string) (string, error) {
 	ctxInfo := &wuzapi.ContextInfo{StanzaID: messageID, Participant: participant}
-	_, err := b.client.SendText(ctx, chatJID, text, ctxInfo)
+	res, err := b.client.SendText(ctx, chatJID, text, ctxInfo)
 	if err != nil {
 		b.log.Warn("reply failed, falling back to plain send", "chat", chatJID, "error", err)
-		_, err = b.client.SendText(ctx, chatJID, text, nil)
+		res, err = b.client.SendText(ctx, chatJID, text, nil)
 	}
-	return err
+	if err != nil {
+		return "", err
+	}
+	return res.ID, nil
 }
 
 // GroupTitle returns the cached group subject.
