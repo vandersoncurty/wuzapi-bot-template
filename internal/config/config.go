@@ -40,11 +40,12 @@ type WuzAPIConfig struct {
 
 // AIConfig holds the OpenAI-compatible endpoint configuration.
 type AIConfig struct {
-	BaseURL  string
-	APIKey   string
-	Model    string
-	SoulPath string
-	Timeout  time.Duration
+	BaseURL   string
+	APIKey    string
+	Model     string
+	SoulPath  string
+	Timeout   time.Duration
+	RateLimit int
 }
 
 // WebConfig controls the optional administration panel.
@@ -81,11 +82,12 @@ func Load() (*Config, error) {
 			Timeout: envDuration("WUZAPI_TIMEOUT", 20*time.Second),
 		},
 		AI: AIConfig{
-			BaseURL:  strings.TrimRight(env("AI_BASE_URL", "https://api.openai.com/v1"), "/"),
-			APIKey:   env("AI_API_KEY", ""),
-			Model:    env("AI_MODEL", "gpt-4o-mini"),
-			SoulPath: env("AI_SOUL_PATH", "/data/SOUL.md"),
-			Timeout:  envDuration("AI_TIMEOUT", 60*time.Second),
+			BaseURL:   strings.TrimRight(env("AI_BASE_URL", "https://api.openai.com/v1"), "/"),
+			APIKey:    env("AI_API_KEY", ""),
+			Model:     env("AI_MODEL", "gpt-4o-mini"),
+			SoulPath:  env("AI_SOUL_PATH", "/data/SOUL.md"),
+			Timeout:   envDuration("AI_TIMEOUT", 60*time.Second),
+			RateLimit: envInt("AI_RATE_LIMIT", 40),
 		},
 		Web: WebConfig{
 			Enabled:      envBool("WEB_PANEL_ENABLED", true),

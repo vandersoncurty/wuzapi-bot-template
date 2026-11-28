@@ -20,6 +20,9 @@ var ErrNotConfigured = errors.New("ai: API key is not configured")
 // ErrDisabled is returned when AI is disabled for the chat.
 var ErrDisabled = errors.New("ai: disabled for this chat")
 
+// ErrRateLimited is returned when the AI rate limit is exceeded.
+var ErrRateLimited = errors.New("ai: rate limit exceeded")
+
 // Service orchestrates prompts, history and memory.
 type Service struct {
 	cfg       config.AIConfig
@@ -33,6 +36,10 @@ type Service struct {
 	mirrorDir string
 	mirrorMu  sync.Mutex
 	extractCh chan struct{}
+	rlMu      sync.Mutex
+	rlTokens  float64
+	rlLast    time.Time
+	rlRate    int // tokens per minute
 }
 
 // New builds the AI service and loads SOUL.MD.
@@ -52,8 +59,11 @@ func New(cfg config.AIConfig, st *store.Store, set *settings.Service, log *slog.
 		mirror:    mirror,
 		mirrorDir: mirrorDir,
 		extractCh: make(chan struct{}, 2),
+		rlRate:    cfg.RateLimit,
+		rlTokens:  float64(cfg.RateLimit),
+		rlLast:    time.Now(),
 	}
-	log.Info("ai configured", "model", cfg.Model, "base_url", cfg.BaseURL, "soul", source, "api_key", cfg.APIKey != "")
+	log.Info("ai configured", "model", cfg.Model, "base_url", cfg.BaseURL, "soul", source, "api_key", cfg.APIKey != "", "rate_limit", cfg.RateLimit)
 	return s, nil
 }
 
@@ -66,6 +76,32 @@ func (s *Service) SoulSource() string { return s.soulPath }
 // Enabled reports whether AI is enabled for a chat.
 func (s *Service) Enabled(ctx context.Context, chatID string) bool {
 	return s.settings.GetBool(ctx, "ai.enabled", chatID)
+}
+
+// allowRequest implements a simple token bucket rate limiter.
+// Returns true if a request is allowed, false if rate limit is exceeded.
+func (s *Service) allowRequest() bool {
+	if s.rlRate <= 0 {
+		return true // rate limit disabled
+	}
+	s.rlMu.Lock()
+	defer s.rlMu.Unlock()
+
+	now := time.Now()
+	elapsed := now.Sub(s.rlLast).Minutes()
+	if elapsed > 0 {
+		s.rlTokens += elapsed * float64(s.rlRate)
+		if s.rlTokens > float64(s.rlRate) {
+			s.rlTokens = float64(s.rlRate)
+		}
+		s.rlLast = now
+	}
+
+	if s.rlTokens < 1 {
+		return false
+	}
+	s.rlTokens--
+	return true
 }
 
 // ChatRequest is one user turn.
@@ -93,6 +129,9 @@ func (s *Service) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error
 	}
 	if !s.Enabled(ctx, req.ChatID) {
 		return nil, ErrDisabled
+	}
+	if !s.allowRequest() {
+		return nil, ErrRateLimited
 	}
 	prompt := strings.TrimSpace(req.Prompt)
 	if prompt == "" {

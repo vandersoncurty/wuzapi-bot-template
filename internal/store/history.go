@@ -76,6 +76,23 @@ func (s *Store) GetAIMessageByWAMessageID(ctx context.Context, chatJID, waMessag
 	return &m, nil
 }
 
+// GetAIMessageByWAMessageIDAnyChat returns an AI message by wa_message_id
+// across all chats (fallback for reply detection).
+func (s *Store) GetAIMessageByWAMessageIDAnyChat(ctx context.Context, waMessageID string) (*AIMessage, error) {
+	var m AIMessage
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, chat_jid, sender_jid, sender_name, wa_message_id, role, content, created_at
+		 FROM ai_messages WHERE wa_message_id = ?`,
+		waMessageID).Scan(&m.ID, &m.ChatJID, &m.SenderJID, &m.SenderName, &m.WAMessageID, &m.Role, &m.Content, &m.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: get ai message by wa message id any chat: %w", err)
+	}
+	return &m, nil
+}
+
 // CountAIMessages returns the number of stored turns for a chat.
 func (s *Store) CountAIMessages(ctx context.Context, chatJID string) (int64, error) {
 	var n int64

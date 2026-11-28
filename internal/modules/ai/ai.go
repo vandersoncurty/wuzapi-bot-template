@@ -74,6 +74,10 @@ func (m *Module) Settings() []settings.Def {
 			Type: settings.TypeFloat, Default: "0.7", Level: settings.LevelBot, Min: 0, Max: 2, Bounded: true,
 		},
 		{
+			Key: "ai.rate_limit_per_minute", Title: "AI rate limit", Description: "Max AI requests per minute per chat (0 disables).",
+			Type: settings.TypeInt, Default: "40", Level: settings.LevelBot, Min: 0, Max: 1000, Bounded: true,
+		},
+		{
 			Key: "ai.history.limit", Title: "History turns", Description: "How many stored turns are sent as context (0 disables).",
 			Type: settings.TypeInt, Default: "20", Level: settings.LevelChat, Min: 0, Max: 100, Bounded: true,
 		},
@@ -175,6 +179,8 @@ func (m *Module) ask(c *module.Context) (*module.Response, error) {
 			return nil, module.Errorf("IA não configurada: defina `AI_API_KEY` no ambiente.")
 		case errors.Is(err, aisvc.ErrDisabled):
 			return nil, module.Errorf("IA desativada neste chat.")
+		case errors.Is(err, aisvc.ErrRateLimited):
+			return nil, module.Errorf("Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
 		default:
 			c.Log.Error("ai request failed", "chat", c.Chat.JID, "error", err)
 			return nil, module.Errorf("Não consegui falar com a IA agora. Tente novamente em instantes.")

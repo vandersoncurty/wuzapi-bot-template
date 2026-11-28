@@ -188,33 +188,53 @@ func uniqueNonEmpty(values ...string) []string {
 }
 
 // isMentioned reports whether the bot was mentioned in the message.
+// Compares the numeric part of JIDs to handle different WuzAPI formats
+// (e.g. @s.whatsapp.net, @lid, :device suffixes).
 func (b *Bot) isMentioned(ev *wa.Event) bool {
 	if b.botJID == "" {
 		return false
 	}
+	botNum := botJIDNumber(b.botJID)
+	if botNum == "" {
+		return false
+	}
+
 	for _, m := range ev.Message.Mentions() {
-		if m == b.botJID {
+		if jidNum(botNum, m) {
+			b.log.Debug("bot mentioned via mentions field", "chat", ev.Info.Chat, "mention", m)
 			return true
 		}
 	}
+
 	text := strings.TrimSpace(ev.Message.Text())
-	if strings.HasPrefix(text, "@"+b.botJID) {
-		return true
-	}
-	// Also match @<number> form
-	botNumber := botJIDNumber(b.botJID)
-	if botNumber != "" && strings.HasPrefix(text, "@"+botNumber) {
-		return true
+	// Match @<full jid> or @<number> at the start of text
+	for _, prefix := range []string{"@" + b.botJID, "@" + botNum} {
+		if strings.HasPrefix(text, prefix) {
+			b.log.Debug("bot mentioned via text prefix", "chat", ev.Info.Chat, "prefix", prefix)
+			return true
+		}
 	}
 	return false
 }
 
+// jidNum compares two JIDs by their numeric part, ignoring domain and device suffix.
+// e.g. "5511999999999@s.whatsapp.net" matches "5511999999999:88@lid".
+func jidNum(botNum, jid string) bool {
+	num := botJIDNumber(jid)
+	return num != "" && num == botNum
+}
+
 // botJIDNumber extracts the numeric part of a JID (e.g. 5511999999999 from 5511999999999@s.whatsapp.net).
+// Also strips device suffixes (e.g. :88 from 5511999999999:88@lid).
 func botJIDNumber(jid string) string {
 	if i := strings.IndexByte(jid, '@'); i > 0 {
-		return jid[:i]
+		jid = jid[:i]
 	}
-	return ""
+	// Strip device suffix like :88
+	if j := strings.LastIndexByte(jid, ':'); j > 0 {
+		jid = jid[:j]
+	}
+	return jid
 }
 
 // handleMention forwards a mention to the AI with the module catalog.
@@ -244,6 +264,8 @@ func (b *Bot) handleMention(ctx context.Context, chatJID string, isGroup bool, u
 			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
 		case errors.Is(err, aisvc.ErrDisabled):
 			// Silently ignore; AI is disabled.
+		case errors.Is(err, aisvc.ErrRateLimited):
+			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
 		default:
 			b.log.Error("AI mention failed", "chat", chatJID, "error", err)
 			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua menção agora.")
@@ -258,13 +280,31 @@ func (b *Bot) handleMention(ctx context.Context, chatJID string, isGroup bool, u
 }
 
 // isReplyToAI checks whether the quoted message was sent by the AI.
+// Tries exact match first, then falls back to searching any chat for the
+// same wa_message_id (WuzAPI may use different IDs for sent vs received messages).
 func (b *Bot) isReplyToAI(ctx context.Context, chatJID, quoteID string) bool {
+	// Try exact match first
 	msg, err := b.store.GetAIMessageByWAMessageID(ctx, chatJID, quoteID)
 	if err != nil {
-		b.log.Debug("failed to check reply target", "chat", chatJID, "quote", quoteID, "error", err)
+		b.log.Warn("failed to check reply target (exact)", "chat", chatJID, "quote", quoteID, "error", err)
+	} else if msg != nil && msg.Role == "assistant" {
+		b.log.Debug("reply to AI confirmed (exact match)", "chat", chatJID, "quote", quoteID)
+		return true
+	}
+
+	// Fallback: search any chat for this wa_message_id
+	msg, err = b.store.GetAIMessageByWAMessageIDAnyChat(ctx, quoteID)
+	if err != nil {
+		b.log.Warn("failed to check reply target (any chat)", "chat", chatJID, "quote", quoteID, "error", err)
 		return false
 	}
-	return msg != nil && msg.Role == "assistant"
+	if msg != nil && msg.Role == "assistant" {
+		b.log.Debug("reply to AI confirmed (any chat match)", "chat", chatJID, "quote", quoteID, "found_chat", msg.ChatJID)
+		return true
+	}
+
+	b.log.Debug("reply target not found in AI messages", "chat", chatJID, "quote", quoteID)
+	return false
 }
 
 // handleAIReply forwards a reply to an AI message to the AI for continuation.
@@ -310,6 +350,8 @@ func (b *Bot) handleAIReply(ctx context.Context, chatJID string, isGroup bool, u
 			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
 		case errors.Is(err, aisvc.ErrDisabled):
 			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA desativada neste chat. Use `/ai on` para ativar.")
+		case errors.Is(err, aisvc.ErrRateLimited):
+			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
 		default:
 			b.log.Error("AI reply failed", "chat", chatJID, "error", err)
 			_ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua resposta agora.")
