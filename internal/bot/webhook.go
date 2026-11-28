@@ -54,7 +54,7 @@ func (b *Bot) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	env, ev, err := wa.ParseBody(body, r.Header.Get("Content-Type"))
 	if err != nil {
 		if errors.Is(err, wa.ErrNotMessage) {
-			b.log.Debug("webhook ignored: not a message", "type", env.Type)
+			b.log.Info("webhook received non-message event", "type", env.Type)
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
 			return
 		}
@@ -73,6 +73,7 @@ func (b *Bot) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
 		return
 	}
+	b.log.Info("webhook message received", "chat", ev.Info.Chat, "sender", ev.Info.Sender, "message_id", ev.Info.ID, "text", ev.Message.Text(), "mentions", ev.Message.Mentions())
 	if !ev.Message.IsActionable() {
 		b.log.Debug("webhook ignored: not actionable", "chat", ev.Info.Chat, "message_id", ev.Info.ID)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
