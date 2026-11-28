@@ -211,7 +211,7 @@ func uniqueNonEmpty(values ...string) []string {
 // Checks sender JIDs, mentions field, and message text for @mentions.
 func (b *Bot) isMentioned(ev *wa.Event) bool {
 	if b.botJID == "" {
-		b.log.Debug("bot mention check skipped: BOT_JID not configured", "chat", ev.Info.Chat)
+		b.log.Warn("bot mention disabled: BOT_JID not configured. Set BOT_JID env var to enable @mentions.", "chat", ev.Info.Chat)
 		return false
 	}
 	botNum := botJIDNumber(b.botJID)
