@@ -140,6 +140,8 @@ Order matters only for `/menu` and `/help`.
   `c.Sender.IsBotAdmin` when the action must be restricted to the bot owner.
 - **Replies.** Return `&module.Response{Text: ..., Quote: true}`. Use
   `c.Bot.Send` only for multi-part output (see `internal/modules/ai`).
+  `Send` and `Reply` now return `(string, error)` — the string is the WuzAPI
+  message ID, useful for quoting or deduplication.
 - **No long blocking work** in `Run`. The context has a 120s deadline and the
   dispatcher has a bounded worker pool.
 - **Do not send messages from `Run` unless necessary.** Returning the response

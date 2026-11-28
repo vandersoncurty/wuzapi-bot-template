@@ -61,6 +61,11 @@ func (m *Module) Run(c *module.Context) (*module.Response, error) {
 	if name == "" {
 		name = c.Sender.Name
 	}
+	msgID, err := c.Bot.Send(c.Ctx, c.Chat.JID, fmt.Sprintf("%s, %s!", greeting, name))
+	if err != nil {
+		return nil, err
+	}
+	_ = msgID // message ID can be used for quoting or deduplication
 	return &module.Response{Text: fmt.Sprintf("%s, %s!", greeting, name), Quote: true}, nil
 }
 ```
@@ -118,7 +123,7 @@ go run ./cmd/bot
 | `c.Services.Perms` | Permission service. |
 | `c.Services.AI` | AI service (Chat, DocumentFor, AddFact, etc.). |
 | `c.Services.Registry` | Module registry. |
-| `c.Bot.Send / c.Bot.Reply` | Outbound messaging. |
+| `c.Bot.Send / c.Bot.Reply` | Outbound messaging. Returns `(string, error)` — the string is the WuzAPI message ID. |
 
 ## Rules
 
@@ -127,10 +132,11 @@ go run ./cmd/bot
 - **Validate through the registry.** Use `c.Services.Settings.Set` and read with `Get`, `GetBool`, `GetInt`, or `GetFloat`. Never write SQL directly.
 - **User-facing errors** must use `module.Errorf(...)` so the dispatcher shows them safely. Internal errors are logged and replaced with a generic message.
 - **Admins.** Use `c.IsAdmin()` for chat configuration. Use `c.Sender.IsBotAdmin` when the action must be restricted to the bot owner.
-- **Replies.** Return `&module.Response{Text: ..., Quote: true}`. Use `c.Bot.Send` only for multi-part output.
+- **Replies.** Return `&module.Response{Text: ..., Quote: true}`. Use `c.Bot.Send` only for multi-part output. Note that `Send` and `Reply` now return `(string, error)` — the string is the WuzAPI message ID, useful for quoting or deduplication.
 - **No long blocking work** in `Run`. The context has a 120s deadline and the dispatcher has a bounded worker pool.
 - **Do not send messages from `Run` unless necessary.** Returning the response keeps quoting, logging, and error handling consistent.
 - **Tests.** Add a focused test in the module package when the logic is not trivial.
+- **Module catalog.** The registry exposes `ModuleCatalog()` which lists all modules for the AI prompt. If your module interacts with AI, consider using `c.Services.Registry.ModuleCatalog()` to provide context.
 
 ## Checklist
 
