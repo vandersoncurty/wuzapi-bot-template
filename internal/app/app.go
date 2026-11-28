@@ -74,11 +74,6 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger, version stri
 
 	permissions := perms.NewService(st, set, client, cfg.AdminIDs, log)
 
-	if err := permissions.EnsureDefaultRoles(ctx, "system"); err != nil {
-		_ = st.Close()
-		return nil, fmt.Errorf("app: ensure default roles: %w", err)
-	}
-
 	b := bot.New(bot.Options{
 		Config:    cfg,
 		Logger:    log,

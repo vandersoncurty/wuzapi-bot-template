@@ -41,21 +41,6 @@ type pageData struct {
 	Chats         []chatRow
 	GroupPolicies []policyRow
 	GroupDefault  string
-
-	// Roles page
-	Roles         []roleView
-	ModuleActions []string
-
-	// Single role page
-	Role    store.Role
-	Members []string
-	Rules   map[string]bool // action -> allowed
-}
-
-type roleView struct {
-	Role    store.Role
-	Members []string
-	Rules   map[string]bool // action -> allowed
 }
 
 type moduleView struct {
