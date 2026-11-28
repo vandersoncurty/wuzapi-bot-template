@@ -1,0 +1,78 @@
+{{define "dashboard.html"}}{{template "head" .}}{{template "nav" .}}
+{{template "flash" .}}
+
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="muted">Visão geral do bot e da conexão.</p>
+  </div>
+  <span class="badge">v{{.Version}}</span>
+</div>
+
+<div class="stats">
+  <div class="stat"><span class="stat-value">{{.Stats.Chats}}</span><span class="stat-label">chats</span></div>
+  <div class="stat"><span class="stat-value">{{.Stats.Groups}}</span><span class="stat-label">grupos</span></div>
+  <div class="stat"><span class="stat-value">{{.Stats.DMs}}</span><span class="stat-label">DMs</span></div>
+  <div class="stat"><span class="stat-value">{{.Stats.Facts}}</span><span class="stat-label">fatos</span></div>
+  <div class="stat"><span class="stat-value">{{.Stats.Messages}}</span><span class="stat-label">mensagens IA</span></div>
+  <div class="stat"><span class="stat-value">{{.Stats.Policies}}</span><span class="stat-label">políticas</span></div>
+</div>
+
+<div class="grid two">
+  <section class="card">
+    <h2>WuzAPI</h2>
+    {{if .SessionErr}}
+      <p class="bad">Falha ao consultar: {{.SessionErr}}</p>
+    {{else if .Session}}
+      <p>Conectado: <strong>{{yesNo .Session.Connected}}</strong></p>
+      <p>Logado: <strong>{{yesNo .Session.LoggedIn}}</strong></p>
+      {{if .Session.JID}}<p class="muted">{{.Session.JID}}</p>{{end}}
+    {{else}}
+      <p class="muted">Sem dados.</p>
+    {{end}}
+  </section>
+
+  <section class="card">
+    <h2>IA</h2>
+    <p>API configurada: <strong>{{yesNo .AIConfigured}}</strong></p>
+    <p>Modelo: <code>{{.AIModel}}</code></p>
+    <p class="muted">SOUL: {{.SoulSource}}</p>
+    <p class="muted">DM padrão: {{policySummary .DM.Policy}}</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Módulos</h2>
+  <table>
+    <thead><tr><th>Módulo</th><th>Comando</th><th>Status</th></tr></thead>
+    <tbody>
+      {{range .Modules}}
+      <tr>
+        <td><strong>{{.Name}}</strong><br><span class="muted">{{.Description}}</span></td>
+        <td><code>/{{.Command}}</code></td>
+        <td>{{if .Enabled}}<span class="badge ok">ativo</span>{{else}}<span class="badge err">desativado</span>{{end}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Últimas alterações</h2>
+  {{if .Audit}}
+  <table>
+    <thead><tr><th>Quando</th><th>Ator</th><th>Ação</th><th>Alvo</th></tr></thead>
+    <tbody>
+      {{range .Audit}}
+      <tr>
+        <td>{{fmtTime .CreatedAt}}</td>
+        <td><code>{{.Actor}}</code></td>
+        <td>{{.Action}}</td>
+        <td><code>{{truncate .Target 60}}</code></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}<p class="muted">Nenhuma alteração registrada.</p>{{end}}
+</section>
+{{template "foot" .}}{{end}}

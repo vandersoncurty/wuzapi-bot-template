@@ -1,0 +1,44 @@
+{{define "policies.html"}}{{template "head" .}}{{template "nav" .}}
+{{template "flash" .}}
+
+<div class="page-head">
+  <div>
+    <h1>Permissões</h1>
+    <p class="muted">O admin do bot (BOT_ADMIN_ID) sempre tem acesso. DMs são fechadas por padrão.</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Política de DM</h2>
+  <p class="muted">Aplicada a todas as conversas privadas. Para liberar um usuário, adicione o número ou JID à lista de liberados e mantenha <code>deny all</code>.</p>
+  <form method="post" action="/policies/dm">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{template "policyFields" .DM}}
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Salvar política de DM</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Grupos</h2>
+  <p class="muted">Padrão global de grupo: <code>{{.GroupDefault}}</code>. Clique em um grupo para editar a política específica.</p>
+  {{if .GroupPolicies}}
+  <table>
+    <thead><tr><th>Grupo</th><th>Política efetiva</th><th>Origem</th></tr></thead>
+    <tbody>
+      {{range .GroupPolicies}}
+      <tr>
+        <td>
+          <a href="/chats/{{pathEscape .JID}}"><strong>{{if .Title}}{{.Title}}{{else}}{{.JID}}{{end}}</strong></a>
+          <br><span class="muted"><code>{{.JID}}</code></span>
+        </td>
+        <td>{{policySummary .Policy.Policy}}</td>
+        <td>{{if .Policy.IsDefault}}<span class="badge">padrão</span>{{else}}<span class="badge ok">definida</span>{{end}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}<p class="muted">Nenhum grupo conhecido.</p>{{end}}
+</section>
+{{template "foot" .}}{{end}}

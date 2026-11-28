@@ -1,0 +1,10 @@
+data/
+memory/
+*.db
+*.db-shm
+*.db-wal
+.env
+.current_image
+bin/
+tmp/
+coverage.out

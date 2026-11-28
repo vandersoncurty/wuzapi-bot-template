@@ -1,0 +1,29 @@
+{{define "audit.html"}}{{template "head" .}}{{template "nav" .}}
+{{template "flash" .}}
+
+<div class="page-head">
+  <div>
+    <h1>Auditoria</h1>
+    <p class="muted">Alterações de configuração, permissões e memória.</p>
+  </div>
+</div>
+
+<section class="card">
+  {{if .Audit}}
+  <table>
+    <thead><tr><th>Quando</th><th>Ator</th><th>Ação</th><th>Alvo</th><th>Detalhes</th></tr></thead>
+    <tbody>
+      {{range .Audit}}
+      <tr>
+        <td>{{fmtTime .CreatedAt}}</td>
+        <td><code>{{.Actor}}</code></td>
+        <td>{{.Action}}</td>
+        <td><code>{{truncate .Target 80}}</code></td>
+        <td class="muted">{{truncate .Details 120}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}<p class="muted">Nenhum registro.</p>{{end}}
+</section>
+{{template "foot" .}}{{end}}

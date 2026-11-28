@@ -1,0 +1,33 @@
+{{define "chats.html"}}{{template "head" .}}{{template "nav" .}}
+{{template "flash" .}}
+
+<div class="page-head">
+  <div>
+    <h1>Chats</h1>
+    <p class="muted">Conversas vistas pelo bot. Clique para editar configurações, permissões e memória.</p>
+  </div>
+</div>
+
+<section class="card">
+  {{if .Chats}}
+  <table>
+    <thead><tr><th>Chat</th><th>Tipo</th><th>Última atividade</th><th>Política</th></tr></thead>
+    <tbody>
+      {{range .Chats}}
+      <tr>
+        <td>
+          <a href="/chats/{{pathEscape .Chat.JID}}"><strong>{{if .Chat.Title}}{{.Chat.Title}}{{else if .Chat.PushName}}{{.Chat.PushName}}{{else}}{{.Chat.JID}}{{end}}</strong></a>
+          <br><span class="muted"><code>{{.Chat.JID}}</code></span>
+        </td>
+        <td>{{if .Chat.IsGroup}}grupo{{else}}DM{{end}}</td>
+        <td>{{fmtTime .Chat.LastSeenAt}}</td>
+        <td><span class="muted">{{.Policy}}</span></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">Nenhum chat ainda. O bot registra chats ao receber mensagens.</p>
+  {{end}}
+</section>
+{{template "foot" .}}{{end}}

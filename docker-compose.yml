@@ -1,0 +1,46 @@
+name: wuzapi-bot
+
+services:
+  bot:
+    image: ${BOT_IMAGE:-ghcr.io/vandersoncurty/wuzapi-bot-template:latest}
+    container_name: wuzapi-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # The database, SOUL.md and memory mirror live in the volume.
+      BOT_DB_PATH: /data/bot.db
+      AI_SOUL_PATH: /data/SOUL.md
+      AI_MEMORY_MIRROR_DIR: /data/memory
+    ports:
+      - "${BOT_PORT:-8080}:8080"
+      - "${PANEL_PORT:-8081}:8081"
+    volumes:
+      - bot-data:/data
+    healthcheck:
+      test: ["CMD", "/app/bot", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Bundled WuzAPI is opt-in. Point WUZAPI_URL at an existing instance, or run
+  # `docker compose --profile bundled up -d` to start it alongside the bot.
+  wuzapi:
+    profiles: ["bundled"]
+    image: asternic/wuzapi:latest
+    container_name: wuzapi
+    restart: unless-stopped
+    environment:
+      WUZAPI_ADMIN_TOKEN: ${WUZAPI_ADMIN_TOKEN:-change-this-admin-token}
+      WUZAPI_GLOBAL_ENCRYPTION_KEY: ${WUZAPI_GLOBAL_ENCRYPTION_KEY:-change-this-encryption-key}
+      # When BOT_PUBLIC_URL is set, the bot registers its own webhook at boot.
+      # Otherwise set the webhook manually to http://bot:8080/webhook.
+    ports:
+      - "${WUZAPI_PORT:-8082}:8080"
+    volumes:
+      - wuzapi-data:/app/dbdata
+
+volumes:
+  bot-data:
+  wuzapi-data:

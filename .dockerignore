@@ -1,0 +1,14 @@
+.git
+.gitignore
+.github
+data
+memory
+*.db
+*.db-shm
+*.db-wal
+.env
+.current_image
+bin
+tmp
+README.md
+AGENTS.MD

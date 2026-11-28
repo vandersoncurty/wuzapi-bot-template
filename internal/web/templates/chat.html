@@ -1,0 +1,153 @@
+{{define "chat.html"}}{{template "head" .}}{{template "nav" .}}
+{{template "flash" .}}
+
+<div class="page-head">
+  <div>
+    <h1>{{if .Chat.Title}}{{.Chat.Title}}{{else if .Chat.PushName}}{{.Chat.PushName}}{{else}}{{.Chat.JID}}{{end}}</h1>
+    <p class="muted"><code>{{.Chat.JID}}</code> · {{if .IsGroup}}grupo{{else}}DM{{end}}</p>
+  </div>
+  <a class="btn btn-ghost" href="/chats">Voltar</a>
+</div>
+
+<section class="card">
+  <h2>Configurações do chat</h2>
+  <p class="muted">Chaves globais aparecem em somente leitura. Use “restaurar padrão” para herdar o valor global.</p>
+  <form method="post" action="/chats/{{pathEscape .Chat.JID}}/settings">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{range .Settings}}{{template "settingField" .}}{{end}}
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Salvar</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Permissões</h2>
+  <form method="post" action="/chats/{{pathEscape .Chat.JID}}/policy">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{template "policyFields" .Policy}}
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Salvar política</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Personalidade</h2>
+  <p class="muted">Primeiro bloco do MEMORY.MD. Sempre usado, mesmo com a memória de fatos desativada.</p>
+  <form method="post" action="/chats/{{pathEscape .Chat.JID}}/personality">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="field">
+      <textarea name="personality" rows="6" placeholder="Ex.: Você é o assistente do grupo. Responde de forma curta.">{{.Personality}}</textarea>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Salvar personalidade</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Memória</h2>
+  {{if .IsGroup}}
+    <h3>Fatos do grupo</h3>
+    {{if .Facts}}
+      <ul class="facts">
+        {{range .Facts}}
+        <li>
+          <span>{{.Fact}}</span>
+          <form method="post" action="/chats/{{pathEscape $.Chat.JID}}/facts/{{.ID}}/delete" class="inline">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <button class="link danger" type="submit">remover</button>
+          </form>
+        </li>
+        {{end}}
+      </ul>
+    {{else}}<p class="muted">Nenhum fato do grupo.</p>{{end}}
+
+    <h3>Fatos por participante</h3>
+    {{if .Participants}}
+      {{range .Participants}}
+      <div class="participant">
+        <h4><code>{{.JID}}</code></h4>
+        <ul class="facts">
+          {{range .Facts}}
+          <li>
+            <span>{{.Fact}}</span>
+            <form method="post" action="/chats/{{pathEscape $.Chat.JID}}/facts/{{.ID}}/delete" class="inline">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <button class="link danger" type="submit">remover</button>
+            </form>
+          </li>
+          {{end}}
+        </ul>
+      </div>
+      {{end}}
+    {{else}}<p class="muted">Nenhum fato de participante.</p>{{end}}
+
+    <h3>Adicionar fato</h3>
+    <form method="post" action="/chats/{{pathEscape .Chat.JID}}/facts">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="grid two">
+        <div class="field">
+          <label for="scope">Escopo</label>
+          <select id="scope" name="scope">
+            <option value="chat">grupo</option>
+            <option value="participant">participante</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="user">Usuário (para participante)</label>
+          <input id="user" name="user" type="text" placeholder="5511999999999@s.whatsapp.net">
+        </div>
+      </div>
+      <div class="field">
+        <label for="fact">Fato</label>
+        <input id="fact" name="fact" type="text" required>
+      </div>
+      <div class="actions"><button class="btn btn-primary" type="submit">Adicionar</button></div>
+    </form>
+  {{else}}
+    <h3>Fatos da DM</h3>
+    {{if .Facts}}
+      <ul class="facts">
+        {{range .Facts}}
+        <li>
+          <span>{{.Fact}}</span>
+          <form method="post" action="/chats/{{pathEscape $.Chat.JID}}/facts/{{.ID}}/delete" class="inline">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <button class="link danger" type="submit">remover</button>
+          </form>
+        </li>
+        {{end}}
+      </ul>
+    {{else}}<p class="muted">Nenhum fato.</p>{{end}}
+    <form method="post" action="/chats/{{pathEscape .Chat.JID}}/facts">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="scope" value="dm">
+      <div class="field">
+        <label for="fact">Adicionar fato</label>
+        <input id="fact" name="fact" type="text" required>
+      </div>
+      <div class="actions"><button class="btn btn-primary" type="submit">Adicionar</button></div>
+    </form>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>Histórico recente da IA</h2>
+  {{if .History}}
+  <table>
+    <thead><tr><th>Quando</th><th>Papel</th><th>Conteúdo</th></tr></thead>
+    <tbody>
+      {{range .History}}
+      <tr>
+        <td>{{fmtTime .CreatedAt}}</td>
+        <td>{{.Role}}</td>
+        <td>{{truncate .Content 300}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}<p class="muted">Sem histórico.</p>{{end}}
+</section>
+{{template "foot" .}}{{end}}

@@ -1,0 +1,18 @@
+{{define "settings.html"}}{{template "head" .}}{{template "nav" .}}
+{{template "flash" .}}
+
+<div class="page-head">
+  <div>
+    <h1>Configurações globais</h1>
+    <p class="muted">Valores herdados por todos os chats, salvo override por chat.</p>
+  </div>
+</div>
+
+<form method="post" action="/settings" class="card">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{range .Settings}}{{template "settingField" .}}{{end}}
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">Salvar</button>
+  </div>
+</form>
+{{template "foot" .}}{{end}}
