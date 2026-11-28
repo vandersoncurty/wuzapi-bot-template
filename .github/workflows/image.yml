@@ -37,15 +37,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push immutable image
+      - name: Determine tags
+        id: tags
+        run: |
+          tags="ghcr.io/${{ github.repository }}:sha-${{ steps.sha.outputs.value }}"
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            tag="${{ github.ref_name }}"
+            tags="$tags,ghcr.io/${{ github.repository }}:${tag}"
+          elif [[ "${{ github.ref }}" == refs/heads/main ]]; then
+            tags="$tags,ghcr.io/${{ github.repository }}:latest"
+          fi
+          echo "value=$tags" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           build-args: |
             VERSION=${{ steps.version.outputs.value }}
-          tags: |
-            ghcr.io/${{ github.repository }}:sha-${{ steps.sha.outputs.value }}
+          tags: ${{ steps.tags.outputs.value }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.version.outputs.value }}
