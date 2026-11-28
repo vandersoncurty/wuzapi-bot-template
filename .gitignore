@@ -8,3 +8,4 @@ memory/
 bin/
 tmp/
 coverage.out
+.vscode/
