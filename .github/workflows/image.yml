@@ -40,10 +40,11 @@ jobs:
       - name: Determine tags
         id: tags
         run: |
+          version="$(cat VERSION)"
           tags="ghcr.io/${{ github.repository }}:sha-${{ steps.sha.outputs.value }}"
+          tags="$tags,ghcr.io/${{ github.repository }}:v${version}"
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            tag="${{ github.ref_name }}"
-            tags="$tags,ghcr.io/${{ github.repository }}:${tag}"
+            tags="$tags,ghcr.io/${{ github.repository }}:${{ github.ref_name }}"
           elif [[ "${{ github.ref }}" == refs/heads/main ]]; then
             tags="$tags,ghcr.io/${{ github.repository }}:latest"
           fi

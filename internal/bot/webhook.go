@@ -54,6 +54,7 @@ func (b *Bot) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	env, ev, err := wa.ParseBody(body, r.Header.Get("Content-Type"))
 	if err != nil {
 		if errors.Is(err, wa.ErrNotMessage) {
+			b.log.Debug("webhook ignored: not a message", "type", env.Type)
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
 			return
 		}
@@ -63,14 +64,17 @@ func (b *Bot) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if env.Type != "Message" {
+		b.log.Debug("webhook ignored: not a Message event", "type", env.Type)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
 		return
 	}
 	if ev.Info.IsFromMe {
+		b.log.Debug("webhook ignored: sent by me", "chat", ev.Info.Chat, "message_id", ev.Info.ID)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
 		return
 	}
 	if !ev.Message.IsActionable() {
+		b.log.Debug("webhook ignored: not actionable", "chat", ev.Info.Chat, "message_id", ev.Info.ID)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
 		return
 	}
@@ -83,6 +87,7 @@ func (b *Bot) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !fresh {
+		b.log.Debug("webhook ignored: duplicate event", "key", key)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "duplicate": true})
 		return
 	}
