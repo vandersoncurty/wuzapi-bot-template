@@ -19,6 +19,7 @@ import (
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/modules/help"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/modules/menu"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/modules/ping"
+	timeformod "github.com/vandersoncurty/wuzapi-bot-template/internal/modules/timefor"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/perms"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/settings"
 	"github.com/vandersoncurty/wuzapi-bot-template/internal/store"
@@ -52,6 +53,7 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger, version stri
 
 	modules := module.NewRegistry()
 	modules.MustRegister(ping.New())
+	modules.MustRegister(timeformod.New())
 	modules.MustRegister(help.New())
 	modules.MustRegister(echo.New())
 	modules.MustRegister(configmod.New())
