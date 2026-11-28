@@ -296,6 +296,15 @@ func (s *Service) maybeExtract(req ChatRequest, answer string) {
 	}()
 }
 
+// ClearPersonality removes the personality block for a chat.
+func (s *Service) ClearPersonality(ctx context.Context, chatJID string, isGroup bool) error {
+	scope := docScope(isGroup)
+	if err := s.store.SetMemoryPersonality(ctx, scope, chatJID, ""); err != nil {
+		return fmt.Errorf("ai: clear personality: %w", err)
+	}
+	return nil
+}
+
 func displayName(name, jid string) string {
 	if strings.TrimSpace(name) != "" {
 		return strings.TrimSpace(name)

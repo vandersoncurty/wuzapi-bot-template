@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -56,6 +58,22 @@ func (s *Store) ListAIMessages(ctx context.Context, chatJID string, limit int) (
 		out = append(out, m)
 	}
 	return out, rows.Err()
+}
+
+// GetAIMessageByWAMessageID returns a stored AI message by WhatsApp message ID.
+func (s *Store) GetAIMessageByWAMessageID(ctx context.Context, chatJID, waMessageID string) (*AIMessage, error) {
+	var m AIMessage
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, chat_jid, sender_jid, sender_name, wa_message_id, role, content, created_at
+		 FROM ai_messages WHERE chat_jid = ? AND wa_message_id = ?`,
+		chatJID, waMessageID).Scan(&m.ID, &m.ChatJID, &m.SenderJID, &m.SenderName, &m.WAMessageID, &m.Role, &m.Content, &m.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: get ai message by wa message id: %w", err)
+	}
+	return &m, nil
 }
 
 // CountAIMessages returns the number of stored turns for a chat.

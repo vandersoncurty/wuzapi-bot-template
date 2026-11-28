@@ -310,7 +310,10 @@ func (m *Module) memoryClear(c *module.Context, args []string) (*module.Response
 		if err != nil {
 			return nil, err
 		}
-		return &module.Response{Text: fmt.Sprintf("🧹 %d fato(s) removido(s) da sua memória.", n)}, nil
+		if err := c.Services.AI.ClearPersonality(c.Ctx, c.Chat.JID, false); err != nil {
+			return nil, err
+		}
+		return &module.Response{Text: fmt.Sprintf("🧹 %d fato(s) e personalidade removido(s) da sua DM.", n)}, nil
 	}
 
 	if target == "me" || target == "eu" {
@@ -319,6 +322,19 @@ func (m *Module) memoryClear(c *module.Context, args []string) (*module.Response
 			return nil, err
 		}
 		return &module.Response{Text: fmt.Sprintf("🧹 %d fato(s) removido(s) da sua memória neste grupo.", n)}, nil
+	}
+	if target == "chat" {
+		if !c.IsAdmin() {
+			return nil, module.Errorf("somente administradores podem limpar a memória do grupo. Use `/ai memory clear me`.")
+		}
+		n, err := c.Services.AI.ClearFacts(c.Ctx, c.Chat.JID, true, aisvc.ScopeChat, "")
+		if err != nil {
+			return nil, err
+		}
+		if err := c.Services.AI.ClearPersonality(c.Ctx, c.Chat.JID, true); err != nil {
+			return nil, err
+		}
+		return &module.Response{Text: fmt.Sprintf("🧹 %d fato(s) e personalidade removido(s) deste grupo.", n)}, nil
 	}
 	if !c.IsAdmin() {
 		return nil, module.Errorf("somente administradores podem limpar a memória do grupo. Use `/ai memory clear me`.")
@@ -350,7 +366,10 @@ func (m *Module) memoryClear(c *module.Context, args []string) (*module.Response
 	if err != nil {
 		return nil, err
 	}
-	return &module.Response{Text: fmt.Sprintf("🧹 %d fato(s) removido(s) da memória do grupo.", n)}, nil
+	if err := c.Services.AI.ClearPersonality(c.Ctx, c.Chat.JID, true); err != nil {
+		return nil, err
+	}
+	return &module.Response{Text: fmt.Sprintf("🧹 %d fato(s) e personalidade removido(s) deste grupo.", n)}, nil
 }
 
 func (m *Module) memoryShare(c *module.Context, args []string) (*module.Response, error) {
@@ -427,7 +446,7 @@ func (m *Module) helpText() string {
 		"• `/ai memory` — mostra o MEMORY.MD",
 		"• `/ai memory add <fato>` — memória do grupo/DM (admin no grupo)",
 		"• `/ai memory add me <fato>` — sua memória no grupo",
-		"• `/ai memory clear [me|all]` — limpa a memória",
+		"• `/ai memory clear [me|chat|all]` — limpa a memória (me=seus fatos, chat=todo o chat, all=tudo)",
 		"• `/ai memory share on|off` — DM→grupo (consentimento)",
 		"• `/ai personality [texto|clear]` — primeiro bloco da memória",
 		"• `/ai reset` — limpa o histórico",
