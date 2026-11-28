@@ -299,21 +299,21 @@ func (b *Bot) handleMention(ctx context.Context, chatJID string, isGroup bool, u
 	if err != nil {
 		switch {
 		case errors.Is(err, aisvc.ErrNotConfigured):
-			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "IA não configurada. Defina AI_API_KEY no ambiente.")
 		case errors.Is(err, aisvc.ErrDisabled):
 			// Silently ignore; AI is disabled.
 		case errors.Is(err, aisvc.ErrRateLimited):
-			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
 		default:
 			b.log.Error("AI mention failed", "chat", chatJID, "error", err)
-			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua menção agora.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "⚠️ Não consegui processar sua menção agora.")
 		}
 		return err
 	}
 	if result == nil || strings.TrimSpace(result.Content) == "" {
 		return nil
 	}
-	msgID, err := b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, result.Content)
+	msgID, err := b.Reply(ctx, chatJID, ev.Info.ID, "", result.Content)
 	if err != nil {
 		return err
 	}
@@ -359,11 +359,11 @@ func (b *Bot) isReplyToAI(ctx context.Context, chatJID, quoteID string) bool {
 // handleAIReply forwards a reply to an AI message to the AI for continuation.
 func (b *Bot) handleAIReply(ctx context.Context, chatJID string, isGroup bool, user perms.UserRef, ev *wa.Event) error {
 	if !b.ai.Configured() {
-		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "IA não configurada. Defina AI_API_KEY no ambiente.")
 		return nil
 	}
 	if !b.ai.Enabled(ctx, chatJID) {
-		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA desativada neste chat. Use `/ai on` para ativar.")
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "IA desativada neste chat. Use `/ai on` para ativar.")
 		return nil
 	}
 
@@ -379,7 +379,7 @@ func (b *Bot) handleAIReply(ctx context.Context, chatJID string, isGroup bool, u
 		prefix = "/"
 	}
 	if strings.HasPrefix(text, prefix) {
-		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender,
+		_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "",
 			"Use comandos sem responder a mensagens da IA. Digite o comando diretamente, por exemplo:\n"+prefix+"ping")
 		return nil
 	}
@@ -396,21 +396,21 @@ func (b *Bot) handleAIReply(ctx context.Context, chatJID string, isGroup bool, u
 	if err != nil {
 		switch {
 		case errors.Is(err, aisvc.ErrNotConfigured):
-			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA não configurada. Defina AI_API_KEY no ambiente.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "IA não configurada. Defina AI_API_KEY no ambiente.")
 		case errors.Is(err, aisvc.ErrDisabled):
-			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "IA desativada neste chat. Use `/ai on` para ativar.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "IA desativada neste chat. Use `/ai on` para ativar.")
 		case errors.Is(err, aisvc.ErrRateLimited):
-			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "Limite de requisições da IA atingido. Aguarde um pouco e tente novamente.")
 		default:
 			b.log.Error("AI reply failed", "chat", chatJID, "error", err)
-			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, "⚠️ Não consegui processar sua resposta agora.")
+			_, _ = b.Reply(ctx, chatJID, ev.Info.ID, "", "⚠️ Não consegui processar sua resposta agora.")
 		}
 		return err
 	}
 	if result == nil || strings.TrimSpace(result.Content) == "" {
 		return nil
 	}
-	msgID, err := b.Reply(ctx, chatJID, ev.Info.ID, ev.Info.Sender, result.Content)
+	msgID, err := b.Reply(ctx, chatJID, ev.Info.ID, "", result.Content)
 	if err != nil {
 		return err
 	}
