@@ -137,7 +137,7 @@ func (m *Module) Run(c *module.Context) (*module.Response, error) {
 		return m.memory(c, c.Args[1:])
 	case "personality", "personalidade":
 		return m.personality(c, c.Args[1:])
-	case "reset", "limpar":
+	case "reset", "limpar", "context", "contexto":
 		return m.reset(c)
 	case "help", "ajuda":
 		return &module.Response{Text: m.helpText()}, nil
@@ -449,7 +449,8 @@ func (m *Module) helpText() string {
 		"• `/ai memory clear [me|chat|all]` — limpa a memória (me=seus fatos, chat=todo o chat, all=tudo)",
 		"• `/ai memory share on|off` — DM→grupo (consentimento)",
 		"• `/ai personality [texto|clear]` — primeiro bloco da memória",
-		"• `/ai reset` — limpa o histórico",
+		"• `/ai reset` — limpa o histórico de conversa (contexto)",
+		"• `/ai contexto` — mesmo que `/ai reset` (limpa o contexto da IA)",
 	}, "\n")
 }
 

@@ -121,6 +121,9 @@ func (s *Service) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error
 		return nil, err
 	}
 
+	// Strip thinking/reasoning tags that some models leak into responses.
+	content := stripThinking(resp.Content)
+
 	// Persist after a successful call. Storage failures must not hide the answer.
 	if err := s.store.AppendAIMessage(ctx, store.AIMessage{
 		ChatJID: req.ChatID, SenderJID: req.SenderJID, SenderName: req.SenderName,
@@ -130,14 +133,14 @@ func (s *Service) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error
 	}
 	if err := s.store.AppendAIMessage(ctx, store.AIMessage{
 		ChatJID: req.ChatID, SenderJID: req.SenderJID, SenderName: req.SenderName,
-		WAMessageID: req.MessageID, Role: "assistant", Content: resp.Content,
+		WAMessageID: req.MessageID, Role: "assistant", Content: content,
 	}); err != nil {
 		s.log.Error("failed to store assistant turn", "chat", req.ChatID, "error", err)
 	}
 
-	s.maybeExtract(req, resp.Content)
+	s.maybeExtract(req, content)
 
-	return &ChatResult{Content: resp.Content, Model: resp.Model, Usage: resp.Usage}, nil
+	return &ChatResult{Content: content, Model: resp.Model, Usage: resp.Usage}, nil
 }
 
 func (s *Service) systemPrompt(ctx context.Context, req ChatRequest) string {
@@ -313,4 +316,58 @@ func displayName(name, jid string) string {
 		return jid[:i]
 	}
 	return "user"
+}
+
+// stripThinking removes chain-of-thought / reasoning blocks that some models
+// (e.g. DeepSeek R1, Qwen with thinking mode) leak into the final response.
+// It handles the most common tag formats used by OpenAI-compatible providers.
+func stripThinking(text string) string {
+	patterns := []struct {
+		open, close string
+	}{
+		{"<thinking>", "</thinking>"},
+		{"<thought>", "</thought>"},
+		{"<reasoning>", "</reasoning>"},
+		{"<thought_process>", "</thought_process>"},
+		{"<internal_thought>", "</internal_thought>"},
+		{"<|thinking|>", "<|/thinking|>"},
+	}
+
+	result := text
+	for _, p := range patterns {
+		for {
+			start := strings.Index(result, p.open)
+			if start < 0 {
+				break
+			}
+			end := strings.Index(result[start+len(p.open):], p.close)
+			if end < 0 {
+				// Unclosed tag: remove from start to end of string
+				result = result[:start]
+				break
+			}
+			result = result[:start] + result[start+len(p.open)+end+len(p.close):]
+		}
+	}
+
+	// Also strip common "Thinking:" / "思考:" prefixes at the start of lines.
+	lines := strings.Split(result, "\n")
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "Thinking:") ||
+			strings.HasPrefix(trimmed, "thinking:") ||
+			strings.HasPrefix(trimmed, "思考:") ||
+			strings.HasPrefix(trimmed, "思考过程:") ||
+			strings.HasPrefix(trimmed, "Reasoning:") ||
+			strings.HasPrefix(trimmed, "reasoning:") {
+			lines[i] = ""
+		}
+	}
+	result = strings.Join(lines, "\n")
+
+	// Collapse multiple blank lines into one.
+	for strings.Contains(result, "\n\n\n") {
+		result = strings.ReplaceAll(result, "\n\n\n", "\n\n")
+	}
+	return strings.TrimSpace(result)
 }
