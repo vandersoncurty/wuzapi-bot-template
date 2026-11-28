@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -283,6 +284,10 @@ func (b *Bot) handleMention(ctx context.Context, chatJID string, isGroup bool, u
 	text = strings.ReplaceAll(text, botJIDFull, "")
 	text = strings.ReplaceAll(text, botNumPrefix, "")
 	text = strings.TrimSpace(text)
+
+	// Remove any @mentions to prevent notifying people via WuzAPI.
+	text = stripMentions(text)
+
 	if text == "" {
 		text = "Olá!"
 	}
@@ -328,6 +333,21 @@ func (b *Bot) handleMention(ctx context.Context, chatJID string, isGroup bool, u
 	return nil
 }
 
+// stripMentions removes @mentions from text to prevent WuzAPI from
+// notifying people when the AI replies with mentions in the text.
+func stripMentions(text string) string {
+	// Remove @<number>@s.whatsapp.net
+	re := regexp.MustCompile(`@\d+@s\.whatsapp\.net`)
+	text = re.ReplaceAllString(text, "")
+	// Remove @<number>@lid
+	re = regexp.MustCompile(`@\d+@lid`)
+	text = re.ReplaceAllString(text, "")
+	// Remove @<number> (bare mention)
+	re = regexp.MustCompile(`@\d{8,}`)
+	text = re.ReplaceAllString(text, "")
+	return strings.TrimSpace(text)
+}
+
 // isReplyToAI checks whether the quoted message was sent by the AI.
 // Tries exact match first, then falls back to searching any chat for the
 // same wa_message_id (WuzAPI may use different IDs for sent vs received messages).
@@ -368,6 +388,12 @@ func (b *Bot) handleAIReply(ctx context.Context, chatJID string, isGroup bool, u
 	}
 
 	text := strings.TrimSpace(ev.Message.Text())
+	if text == "" {
+		return nil
+	}
+
+	// Remove any @mentions to prevent notifying people via WuzAPI.
+	text = stripMentions(text)
 	if text == "" {
 		return nil
 	}
