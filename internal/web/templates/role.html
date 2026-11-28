@@ -1,0 +1,81 @@
+{{define "role.html"}}{{template "head" .}}{{template "nav" .}}
+{{template "flash" .}}
+
+<div class="page-head">
+  <div>
+    <h1>{{.Role.Name}}</h1>
+    <p class="muted">ID: <code>{{.Role.ID}}</code> · {{len .Members}} membro(s)</p>
+  </div>
+  <a class="btn btn-ghost" href="/roles">Voltar aos cargos</a>
+</div>
+
+<section class="card">
+  <h2>Editar cargo</h2>
+  <form method="post" action="/roles">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="id" value="{{.Role.ID}}">
+    <div class="field">
+      <label for="name">Nome</label>
+      <input id="name" name="name" type="text" value="{{.Role.Name}}" required>
+    </div>
+    <div class="field">
+      <label for="description">Descrição</label>
+      <input id="description" name="description" type="text" value="{{.Role.Description}}">
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Salvar cargo</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Membros</h2>
+  <form method="post" action="/roles/{{.Role.ID}}/members">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="field">
+      <label for="user_jid">Adicionar usuário (JID ou telefone)</label>
+      <input id="user_jid" name="user_jid" type="text" placeholder="5511999999999@s.whatsapp.net" required>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Adicionar membro</button>
+    </div>
+  </form>
+
+  {{if .Members}}
+  <h3 style="margin-top: 20px; font-size: 14px;">Membros atuais</h3>
+  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+    {{range .Members}}
+    <div style="background: var(--code-bg); padding: 6px 10px; border-radius: 6px; font-size: 13px; display: flex; align-items: center; gap: 8px;">
+      <span>{{.}}</span>
+      <form method="post" action="/roles/{{$.Role.ID}}/members/{{.}}/delete" style="margin: 0;">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <button class="btn btn-danger" type="submit" style="padding: 4px 8px; font-size: 12px;">Remover</button>
+      </form>
+    </div>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="muted">Nenhum membro neste cargo.</p>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>Permissões</h2>
+  <p class="muted">Selecione quais ações este cargo pode realizar. Um usuário com vários cargos tem a soma das permissões de todos eles.</p>
+  <form method="post" action="/roles/{{.Role.ID}}/rules">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;">
+      {{range .ModuleActions}}
+      <label style="display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); cursor: pointer;">
+        <input type="checkbox" name="{{.}}" value="true" {{if index .Rules .}}checked{{end}} style="width: 18px; height: 18px; cursor: pointer;">
+        <span style="font-size: 13px;">{{.}}</span>
+      </label>
+      {{end}}
+    </div>
+    <div class="actions" style="margin-top: 16px;">
+      <button class="btn btn-primary" type="submit">Salvar permissões</button>
+    </div>
+  </form>
+</section>
+
+{{template "foot" .}}{{end}}

@@ -514,6 +514,45 @@ func (s *Server) rolesPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "roles.html", data)
 }
 
+func (s *Server) rolePage(w http.ResponseWriter, r *http.Request) {
+	data := s.baseData(r, "Cargo", "roles")
+	ctx := r.Context()
+
+	id := r.PathValue("id")
+
+	if id != "novo" {
+		role, err := s.store.GetRole(ctx, id)
+		if err != nil {
+			data.Error = err.Error()
+			s.render(w, "role.html", data)
+			return
+		}
+		if role == nil {
+			http.NotFound(w, r)
+			return
+		}
+		data.Role = *role
+
+		members, err := s.store.ListRoleMembers(ctx, id)
+		if err != nil {
+			members = nil
+		}
+		data.Members = members
+
+		rules, err := s.store.ListRoleRules(ctx, id)
+		ruleMap := make(map[string]bool)
+		if err == nil {
+			for _, rule := range rules {
+				ruleMap[rule.Action] = rule.Allowed
+			}
+		}
+		data.Rules = ruleMap
+	}
+
+	data.ModuleActions = s.registry.ModuleActions()
+	s.render(w, "role.html", data)
+}
+
 func (s *Server) rolesSave(w http.ResponseWriter, r *http.Request) {
 	if !s.checkCSRF(r) {
 		http.Error(w, "invalid csrf", http.StatusForbidden)
