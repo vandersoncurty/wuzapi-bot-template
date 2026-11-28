@@ -1,6 +1,33 @@
 package wuzapi
 
-import "time"
+import (
+	"bytes"
+	"fmt"
+	"strconv"
+	"time"
+)
+
+// JSONTime is a time.Time that accepts JSON numbers (unix seconds) or RFC3339
+// strings. WuzAPI sometimes sends timestamps as numbers instead of strings.
+type JSONTime time.Time
+
+// UnmarshalJSON accepts a JSON number (unix seconds) or a JSON string.
+func (t *JSONTime) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" || len(bytes.Trim(data, `" `)) == 0 {
+		return nil
+	}
+	data = bytes.Trim(data, `" `)
+	if n, err := strconv.ParseFloat(string(data), 64); err == nil {
+		*t = JSONTime(time.Unix(int64(n), 0))
+		return nil
+	}
+	tt, err := time.Parse(time.RFC3339, string(data))
+	if err != nil {
+		return fmt.Errorf("wuzapi: cannot parse timestamp %q: %w", string(data), err)
+	}
+	*t = JSONTime(tt)
+	return nil
+}
 
 // ContextInfo quotes a message and/or mentions users.
 type ContextInfo struct {
@@ -20,9 +47,9 @@ type SendTextRequest struct {
 
 // SendResult is the response of a send operation.
 type SendResult struct {
-	Details   string    `json:"Details"`
-	ID        string    `json:"Id"`
-	Timestamp time.Time `json:"Timestamp"`
+	Details   string   `json:"Details"`
+	ID        string   `json:"Id"`
+	Timestamp JSONTime `json:"Timestamp"`
 }
 
 // GroupInfo is the response of GET /group/info.

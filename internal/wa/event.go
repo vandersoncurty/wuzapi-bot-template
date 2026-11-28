@@ -3,6 +3,7 @@ package wa
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -104,9 +105,31 @@ type Reaction struct {
 	SenderTimestampMS int64  `json:"senderTimestampMS"`
 }
 
+// ProtocolType carries a protocol message type. WuzAPI may send it as a
+// string or as a number depending on the event, so we accept both.
+type ProtocolType string
+
+// UnmarshalJSON accepts a JSON string or a JSON number. Null is ignored.
+func (t *ProtocolType) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(data, &s); err == nil {
+		*t = ProtocolType(s)
+		return nil
+	}
+	var n float64
+	if err := json.Unmarshal(data, &n); err == nil {
+		*t = ProtocolType(fmt.Sprintf("%.0f", n))
+		return nil
+	}
+	return fmt.Errorf("wa: cannot unmarshal protocol type: %s", data)
+}
+
 // Protocol carries revokes and other protocol messages.
 type Protocol struct {
-	Type string `json:"type"`
+	Type ProtocolType `json:"type"`
 }
 
 // Key identifies a message.

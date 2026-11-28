@@ -70,7 +70,7 @@ func Load() (*Config, error) {
 		LogLevel:        strings.ToLower(env("BOT_LOG_LEVEL", "info")),
 		LogFormat:       strings.ToLower(env("BOT_LOG_FORMAT", "text")),
 		ShutdownTimeout: envDuration("BOT_SHUTDOWN_TIMEOUT", 15*time.Second),
-		WebhookMaxBody:  int64(envInt("BOT_WEBHOOK_MAX_BODY_MB", 2)) << 20,
+		WebhookMaxBody:  int64(envInt("BOT_WEBHOOK_MAX_BODY_MB", 8)) << 20,
 		AdminIDs:        splitList(env("BOT_ADMIN_ID", "")),
 		WuzAPI: WuzAPIConfig{
 			URL:     strings.TrimRight(env("WUZAPI_URL", ""), "/"),
@@ -192,7 +192,8 @@ func JIDUser(jid string) string {
 
 // SameIdentity reports whether two JIDs refer to the same person, comparing
 // the full JID and the numeric local part (which covers phone vs LID forms
-// when the alternate JID is available).
+// when the alternate JID is available). Device suffixes such as ":88" on LID
+// JIDs are stripped before comparison.
 func SameIdentity(a, b string) bool {
 	a, b = strings.ToLower(strings.TrimSpace(a)), strings.ToLower(strings.TrimSpace(b))
 	if a == "" || b == "" {
@@ -201,8 +202,19 @@ func SameIdentity(a, b string) bool {
 	if a == b {
 		return true
 	}
-	ua, ub := JIDUser(a), JIDUser(b)
+	ua, ub := stripDeviceSuffix(JIDUser(a)), stripDeviceSuffix(JIDUser(b))
 	return ua != "" && ua == ub
+}
+
+// stripDeviceSuffix removes a ":<device>" suffix from a LID local part, e.g.
+// "5511999999999:88" becomes "5511999999999".
+func stripDeviceSuffix(local string) string {
+	for i := len(local) - 1; i >= 0; i-- {
+		if local[i] == ':' {
+			return local[:i]
+		}
+	}
+	return local
 }
 
 func digitsOnly(s string) string {

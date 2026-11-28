@@ -131,3 +131,19 @@ func TestActionable(t *testing.T) {
 		t.Fatal("reaction must not be actionable")
 	}
 }
+
+func TestProtocolTypeUnmarshal(t *testing.T) {
+	var p Protocol
+	if err := json.Unmarshal([]byte(`{"type":"REVOKE"}`), &p); err != nil {
+		t.Fatalf("string type: %v", err)
+	}
+	if p.Type != "REVOKE" {
+		t.Fatalf("got %q want REVOKE", p.Type)
+	}
+	if err := json.Unmarshal([]byte(`{"type":5}`), &p); err != nil {
+		t.Fatalf("number type: %v", err)
+	}
+	if p.Type != "5" {
+		t.Fatalf("got %q want 5", p.Type)
+	}
+}

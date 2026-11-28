@@ -103,3 +103,17 @@ func TestValidateRejectsSamePanelAddr(t *testing.T) {
 		t.Fatal("expected same address rejection")
 	}
 }
+
+func TestSameIdentityWithDeviceSuffix(t *testing.T) {
+	// LID JIDs from WuzAPI may include a device suffix like ":88".
+	if !SameIdentity("5522981521036@s.whatsapp.net", "5522981521036:88@lid") {
+		t.Fatal("expected same identity despite device suffix")
+	}
+	if !SameIdentity("5522981521036:88@lid", "5522981521036@s.whatsapp.net") {
+		t.Fatal("expected same identity despite device suffix (reversed)")
+	}
+	// Different numbers must not match.
+	if SameIdentity("5522981521036@s.whatsapp.net", "5511999999999:88@lid") {
+		t.Fatal("unexpected identity match")
+	}
+}
